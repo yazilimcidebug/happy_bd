@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Personal Music Archive 📼</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#0c0c0c;font-family:'Courier New',monospace;}
+  @keyframes spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:0;}}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-7px);}}
+  @keyframes pulse{0%,100%{opacity:0.4;}50%{opacity:1;}}
+  ::-webkit-scrollbar{width:5px;}
+  ::-webkit-scrollbar-track{background:#111;}
+  ::-webkit-scrollbar-thumb{background:#2e2e2e;border-radius:3px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ── TRANSLATIONS ──
+const T = {
+  en: {
+    appTitle: "PERSONAL MUSIC ARCHIVE",
+    appSubtitle: "Hand-picked cassettes, made just for you ✦",
+    moodQuestion: "How are you feeling right now?",
+    moodIntro: "Your personal cassettes are waiting.\nBut first, tell me —",
+    openCassettes: "OPEN CASSETTES →",
+    changeMood: "← Change mood",
+    personalNote: "— Personal Note —",
+    clickHint: "Tap 💌 for a personal note  •  ▶ to search on YouTube",
+    clickCassette: "Click a cassette to explore ↑",
+    refreshSongs: "🔀 New songs",
+    lockedPrefix: "🔒",
+    moods: [
+      { label: "Happy & Energetic ☀️", value: "energetic" },
+      { label: "Calm & Thoughtful 🌙", value: "calm" },
+      { label: "Nostalgic 🍂", value: "nostalgic" },
+      { label: "Melancholic 🌧️", value: "melancholic" },
+      { label: "Hopeful 🌱", value: "hopeful" },
+      { label: "Joyful 😊", value: "joyful" },
+    ],
+  },
+  lt: {
+    appTitle: "ASMENINĖ MUZIKOS ARCHYVAS",
+    appSubtitle: "Rankomis atrinktos kasetės, skirtos tik tau ✦",
+    moodQuestion: "Kaip jautiesi dabar?",
+    moodIntro: "Tavo asmeninės kasetės laukia.\nBet pirmiausia pasakyk —",
+    openCassettes: "ATIDARYTI KASETES →",
+    changeMood: "← Keisti nuotaiką",
+    personalNote: "— Asmeninis užrašas —",
+    clickHint: "Spustelėk 💌 asmeniniam užrašui  •  ▶ ieškoti YouTube",
+    clickCassette: "Spustelėk kasetę, kad atidaryti ↑",
+    refreshSongs: "🔀 Naujos dainos",
+    lockedPrefix: "🔒",
+    moods: [
+      { label: "Laimingas ir energingas ☀️", value: "energetic" },
+      { label: "Ramus ir mąslus 🌙", value: "calm" },
+      { label: "Nostalgiška 🍂", value: "nostalgic" },
+      { label: "Melancholiškas 🌧️", value: "melancholic" },
+      { label: "Kupinas vilties 🌱", value: "hopeful" },
+      { label: "Džiaugsmingas 😊", value: "joyful" },
+    ],
+  },
+};
+
+// ── ALL SONGS EMBEDDED (no API needed) ──
+// Each cassette has a big pool; 4 random ones shown at a time, cycling on refresh
+const SONG_POOLS = {
+  1: [ // Morning Tape
+    { title:"Good as Hell", artist:"Lizzo", note:{en:"Pure morning confidence in a song — it lifts your chin before coffee does.",lt:"Gryna ryto drąsa dainoje — pakelia galvą prieš kavą."} },
+    { title:"Sunshine of Your Love", artist:"Cream", note:{en:"A golden classic that makes any morning feel legendary.",lt:"Auksinė klasika, kuri kiekvieną rytą padaro legendinį."} },
+    { title:"Here Comes the Sun", artist:"The Beatles", note:{en:"The warmest greeting the morning could ever offer.",lt:"Šilčiausias pasveikinimas, kurį rytas gali pasiūlyti."} },
+    { title:"Levitating", artist:"Dua Lipa", note:{en:"Floaty, bright and fizzy — exactly how a good morning should feel.",lt:"Lengvas, šviesus ir žaižaruojantis — lygiai taip turėtų jaustis geras rytas."} },
+    { title:"Paskutinis autobusas", artist:"Foje", note:{en:"A Lithuanian rock gem with unstoppable momentum.",lt:"Lietuviškas roko deimančiukas su nesulaikomu ryžtu."} },
+    { title:"Watermelon Sugar", artist:"Harry Styles", note:{en:"Sweet, breezy and fresh like an open window on a summer morning.",lt:"Saldus, vėjuotas ir gaivus kaip atidarytas langas vasaros rytą."} },
+    { title:"Shake It Out", artist:"Florence + The Machine", note:{en:"A powerful anthem for shaking off yesterday and starting fresh.",lt:"Galinga himnas, skirtas nukratyti vakarykštę dieną ir pradėti iš naujo."} },
+    { title:"Rytai", artist:"Skamp", note:{en:"A beloved Lithuanian pop classic that carries pure morning energy.",lt:"Mylimas lietuviškas pop klasikas su gryna ryto energija."} },
+    { title:"Happy", artist:"Pharrell Williams", note:{en:"Impossible to hear this and not smile — mornings approved.",lt:"Neįmanoma klausyti ir nešypsoti — rytai patvirtinti."} },
+    { title:"Mr. Brightside", artist:"The Killers", note:{en:"That electrifying guitar intro is worth more than any alarm clock.",lt:"Tas elektrifikuojantis gitaros intro vertas daugiau nei bet koks žadintuvas."} },
+    { title:"Saulė ir jūra", artist:"Marijonas Mikutavičius", note:{en:"A sunny Lithuanian classic perfect for an optimistic morning.",lt:"Saulėtas lietuviškas klasikas tobulas optimistiškai dienai pradėti."} },
+    { title:"Blinding Lights", artist:"The Weeknd", note:{en:"That pulsing synth-wave beat turns any morning commute into a movie scene.",lt:"Tas pulsuojantis sintezatoriaus ritmas paverčia bet kokią rytinę kelionę filmo scena."} },
+  ],
+  2: [ // Night Thoughts
+    { title:"Holocene", artist:"Bon Iver", note:{en:"Vast, quiet, and deeply personal — perfect for late-night reflection.",lt:"Platus, tylus ir giliai asmeniškas — puikus vėlyvos nakties apmąstymams."} },
+    { title:"Lua", artist:"Bright Eyes", note:{en:"Heartbreakingly honest in the way only late nights allow.",lt:"Širdį draskančiai nuoširdus taip, kaip leidžia tik vėlyvos naktys."} },
+    { title:"The Night Will Always Win", artist:"Manchester Orchestra", note:{en:"A song that understands the weight of 3am thoughts.",lt:"Daina, kuri supranta 3 ryto minčių svorį."} },
+    { title:"Pink Moon", artist:"Nick Drake", note:{en:"Sparse, fragile and utterly timeless under lamplight.",lt:"Retas, trapus ir visiškai amžinas prie lempos šviesos."} },
+    { title:"Naktis", artist:"Andrius Mamontovas", note:{en:"The Lithuanian poet of the night, bare and honest.",lt:"Lietuviškas nakties poetas — nuogas ir sąžiningas."} },
+    { title:"Retrograde", artist:"James Blake", note:{en:"Electronic heartache that feels like the city at 2am.",lt:"Elektroninis širdies skausmas, kuris jaučiasi kaip miestas 2 nakties."} },
+    { title:"Motion Picture Soundtrack", artist:"Radiohead", note:{en:"Cinematic melancholy for when words aren't enough.",lt:"Kino melancholija, kai žodžių nepakanka."} },
+    { title:"Tamsoj", artist:"Jurga", note:{en:"A Lithuanian voice that reaches places words alone cannot.",lt:"Lietuviška balsas, pasiekiantis vietas, kurių žodžiai patys nepasiekia."} },
+    { title:"Skinny Love", artist:"Bon Iver", note:{en:"Raw emotion stripped to its bones — for honest late nights.",lt:"Gryna emocija nuolupinta iki kaulų — sąžiningoms vėlyvosioms naktims."} },
+    { title:"Outro", artist:"M83", note:{en:"Eight minutes of soaring emotion — let it swallow you whole.",lt:"Aštuonios minutės kylančių emocijų — leisk joms tave praryti."} },
+    { title:"The Sound of Silence", artist:"Simon & Garfunkel", note:{en:"Hello darkness, old friend — a timeless companion for quiet nights.",lt:"Sveika, tamsa, sena drauge — amžinas palydovas tylioms naktims."} },
+    { title:"Labas rytas, Lietuva", artist:"Rebelheart", note:{en:"Melancholic Lithuanian anthem that hits differently at 2am.",lt:"Melancholiška lietuviška daina, kuri 2 nakties skamba visai kitaip."} },
+  ],
+  3: [ // Walk Tape
+    { title:"Running Up That Hill", artist:"Kate Bush", note:{en:"You'll walk faster without realising — this song has that power.",lt:"Eisi greičiau nesuvokdamas — ši daina turi tokią galią."} },
+    { title:"Superstition", artist:"Stevie Wonder", note:{en:"That groove makes every step feel rhythmic and purposeful.",lt:"Tas grojimas verčia kiekvieną žingsnį jaustis ritminiškai ir prasmingai."} },
+    { title:"Can't Stop the Feeling!", artist:"Justin Timberlake", note:{en:"Your legs will practically walk themselves to this one.",lt:"Tavo kojos praktiškai pačios eis prie šios dainos."} },
+    { title:"Pompeii", artist:"Bastille", note:{en:"Big anthemic energy that turns a walk into a journey.",lt:"Didelė himnų energija, kuri paverčia pasivaikščiojimą kelione."} },
+    { title:"Troleibusai", artist:"Jurga Šeduikytė", note:{en:"A Lithuanian indie gem with the perfect walking tempo.",lt:"Lietuviškas indie deimančiukas su tobulu ėjimo tempu."} },
+    { title:"Electric Feel", artist:"MGMT", note:{en:"Psychedelic groove that makes the world shimmer around you.",lt:"Psichedelinis grojimas, kuris verčia pasaulį žibėti aplink tave."} },
+    { title:"September", artist:"Earth, Wind & Fire", note:{en:"The ultimate feel-good walking song — pure joy in 3 minutes.",lt:"Geriausias pasijutimo gerai ėjimo kūrinys — gryna džiaugsmas per 3 minutes."} },
+    { title:"Keleiviai", artist:"Marijonas Mikutavičius", note:{en:"A cheery Lithuanian hit that puts a bounce in every step.",lt:"Linksmas lietuviškas hitas, įdedantis šokinėjimą į kiekvieną žingsnį."} },
+    { title:"Shake Your Body", artist:"The Jacksons", note:{en:"Michael at his most infectious — impossible to walk slowly to this.",lt:"Michaelis savo užkrečiamiausiu pavidalu — neįmanoma lėtai eiti prie šios dainos."} },
+    { title:"Do I Wanna Know?", artist:"Arctic Monkeys", note:{en:"That riff is a heartbeat — perfect rhythm for purposeful walking.",lt:"Tas rifas yra širdies plakimas — tobulas ritmas tikslingam ėjimui."} },
+    { title:"Gimme! Gimme! Gimme!", artist:"ABBA", note:{en:"A disco classic that makes even rainy walks feel cinematic.",lt:"Diskotekos klasikas, kuris net lietingus pasivaikščiojimus verčia kinematografiniais."} },
+    { title:"Bangų Mūša", artist:"Skamp", note:{en:"Lithuanian electronic pop with a pulse made for moving.",lt:"Lietuviška elektroninė popmuzika su impulsu judėti."} },
+  ],
+  4: [ // Reading Tape
+    { title:"Gymnopédie No.1", artist:"Erik Satie", note:{en:"The most perfectly distilled reading atmosphere ever composed.",lt:"Labiausiai koncentruota skaitymo atmosfera, kada nors sukurta."} },
+    { title:"Comptine d'un autre été", artist:"Yann Tiersen", note:{en:"Amélie's piano — opens a window in your mind.",lt:"Amelie fortepijonas — atveria langą tavo galvoje."} },
+    { title:"Experience", artist:"Ludovico Einaudi", note:{en:"Sweeping and gentle — the book and music breathe as one.",lt:"Plataus masto ir švelnus — knyga ir muzika kvėpuoja kaip viena."} },
+    { title:"Nuvole Bianche", artist:"Ludovico Einaudi", note:{en:"White clouds for the mind — pure focus, pure calm.",lt:"Balti debesys protui — gryna koncentracija, gryna ramybė."} },
+    { title:"Leaves That Are Green", artist:"Simon & Garfunkel", note:{en:"Soft and literary — feels like a good book itself.",lt:"Švelnus ir literatūrinis — jaučiasi pati kaip gera knyga."} },
+    { title:"Buvęs pasaulis", artist:"Antanas Jasenka", note:{en:"Quiet Lithuanian melancholy that disappears into the background beautifully.",lt:"Tyla lietuviška melancholija, kuri gražiai dingsta fone."} },
+    { title:"On the Nature of Daylight", artist:"Max Richter", note:{en:"Cinematic and profound — reading with this feels like a film.",lt:"Kino ir gilus — skaitymas su šiuo jaučiasi kaip filmas."} },
+    { title:"Clair de Lune", artist:"Claude Debussy", note:{en:"The most beloved piano piece ever — timeless reading companion.",lt:"Mėgstamiausias fortepijono kūrinys — amžinas skaitymo palydovas."} },
+    { title:"Riverbend", artist:"Nitin Sawhney", note:{en:"Etheric and floating — your eyes slide across the page.",lt:"Eterinis ir sklandantis — akys slysta per puslapį."} },
+    { title:"Upe", artist:"Jurga", note:{en:"A gentle Lithuanian river of sound to read beside.",lt:"Švelni lietuviška garso upė, prie kurios skaityti."} },
+    { title:"Re:Stacks", artist:"Bon Iver", note:{en:"Layered and contemplative — thinking music for reading minds.",lt:"Sluoksniuotas ir apmąstantis — mąstymo muzika skaitantiems."} },
+    { title:"Arrival of the Birds", artist:"The Cinematic Orchestra", note:{en:"Transcendent strings that lift reading to something sacred.",lt:"Transcendentiški stygai, pakeliantys skaitymą į kažką šventą."} },
+  ],
+  5: [ // Rainy Day Tape
+    { title:"The Night We Met", artist:"Lord Huron", note:{en:"Achingly beautiful — rain against the window fits it perfectly.",lt:"Skausmingai graži — lietus prie lango tinka tobulai."} },
+    { title:"A Case of You", artist:"Joni Mitchell", note:{en:"Timeless bittersweet heartache for grey skies and warm hands.",lt:"Amžinas saldžiaskausmis širdies skausmas pilkam dangui ir šiltoms rankoms."} },
+    { title:"Skinny Love", artist:"Birdy", note:{en:"Delicate and aching — like rain that won't stop.",lt:"Trapus ir skausmingas — kaip lietus, kuris nesustoja."} },
+    { title:"Rider", artist:"Suffix", note:{en:"Lithuanian indie at its most atmospheric and rain-soaked.",lt:"Lietuviškas indie savo atmosferiškiausiu ir lietaus permirkusiu pavidalu."} },
+    { title:"Wish You Were Here", artist:"Pink Floyd", note:{en:"The most iconic melancholy in rock — made for grey afternoons.",lt:"Žymiausias melancholija roko muzikoje — sukurta pilkiems popietėms."} },
+    { title:"Liability", artist:"Lorde", note:{en:"Painfully honest and intimate — perfect for a rainy solo afternoon.",lt:"Skausmingai nuoširdus ir intymus — tobulas lietingam vieniems popietei."} },
+    { title:"Coffee", artist:"beabadoobee", note:{en:"Lo-fi warmth wrapped in nostalgia — grey day in a song.",lt:"Lo-fi šiluma apgaubta nostalgija — pilka diena dainoje."} },
+    { title:"Nerimas", artist:"Andrius Mamontovas", note:{en:"Lithuanian anxiety and rain — two things that understand each other.",lt:"Lietuviškas nerimas ir lietus — du dalykai, suprantantys vienas kitą."} },
+    { title:"Apocalypse", artist:"Cigarettes After Sex", note:{en:"Dreamy and slow — rain makes it even more beautiful.",lt:"Svaigus ir lėtas — lietus daro jį dar gražesnį."} },
+    { title:"Strange", artist:"Celeste", note:{en:"Velvet voice over rain — impossibly moving.",lt:"Aksomine balsa virš lietaus — neįtikėtinai jaudinantis."} },
+    { title:"Lietuva brangi", artist:"Dainius Pulauskas Group", note:{en:"A jazz-inflected Lithuanian classic, warm as coffee on a cold day.",lt:"Džiazo įkvėptas lietuviškas klasikas, šiltas kaip kava šaltą dieną."} },
+    { title:"Falling", artist:"Harry Styles", note:{en:"Vulnerable and searching — perfectly at home on a rainy day.",lt:"Pažeidžiamas ir ieškantis — tobulai jaučiasi lietingą dieną."} },
+  ],
+  6: [ // Secret Tape
+    { title:"Fix You", artist:"Coldplay", note:{en:"One of the most deeply comforting songs ever written.",lt:"Viena iš giliausiai guodžiančių dainų, kada nors parašytų."} },
+    { title:"Let It Be", artist:"The Beatles", note:{en:"Timeless wisdom for when things feel too heavy to carry.",lt:"Amžina išmintis, kai viskas atrodo per sunku nešti."} },
+    { title:"River", artist:"Joni Mitchell", note:{en:"The most honest expression of longing in popular music.",lt:"Sąžiningiausia ilgesio išraiška populiariojoje muzikoje."} },
+    { title:"Mano sielos", artist:"Andrius Mamontovas", note:{en:"A Lithuanian treasure — pours out raw, unfiltered feeling.",lt:"Lietuviškas lobis — pilamas grynai, nefiltruotas jausmas."} },
+    { title:"The Scientist", artist:"Coldplay", note:{en:"That piano and those words — for when sorry isn't enough.",lt:"Tas fortepijonas ir tie žodžiai — kai atsiprašymo nepakanka."} },
+    { title:"Exit Music (For a Film)", artist:"Radiohead", note:{en:"Dense, overwhelming, cathartic — for moments that demand it.",lt:"Tankus, didžiulis, katarsinis — momentams, kurie to reikalauja."} },
+    { title:"Dust in the Wind", artist:"Kansas", note:{en:"Everything passes — this reminds you gently, kindly.",lt:"Viskas praeina — tai primena tau švelniai, maloniai."} },
+    { title:"Atleisk", artist:"Foje", note:{en:"The most important Lithuanian word in the most important song.",lt:"Svarbiausias lietuviškas žodis svarbiausioje dainoje."} },
+    { title:"Hallelujah", artist:"Jeff Buckley", note:{en:"The definitive version of a sacred song — shivers every time.",lt:"Galutinė šventos dainos versija — pagaugai kaskart."} },
+    { title:"Back to Black", artist:"Amy Winehouse", note:{en:"Devastating and gorgeous — Amy at her most raw.",lt:"Naikinantis ir nuostabus — Amy savo rawiausiu pavidalu."} },
+    { title:"Nenoriu", artist:"Antanas Jasenka", note:{en:"A Lithuanian indie gem that carries immense emotional weight.",lt:"Lietuviškas indie deimančiukas, nešantis didžiulį emocinį svorį."} },
+    { title:"Mad World", artist:"Gary Jules", note:{en:"Spare, aching, beautiful — for when the world feels too loud.",lt:"Atsparus, skausmingas, gražus — kai pasaulis jaučiasi per garsus."} },
+  ],
+};
+
+// ── CASSETTES ──
+const CASSETTES = [
+  {
+    id:1, label:{en:"Morning Tape",lt:"Ryto Kasetė"}, color:"#e8c547", stripeColor:"#c9a832",
+    description:{en:"For a perfect start to the day",lt:"Tobulai dienai pradėti"},
+    unlocksAt:null,
+  },
+  {
+    id:2, label:{en:"Night Thoughts",lt:"Naktinės Mintys"}, color:"#7b6cf6", stripeColor:"#5a4dd4",
+    description:{en:"Deep thoughts under the lamp",lt:"Gilios mintys po lempa"},
+    unlocksAt:null,
+  },
+  {
+    id:3, label:{en:"Walk Tape",lt:"Pasivaikščiojimo Kasetė"}, color:"#4ecb71", stripeColor:"#38a857",
+    description:{en:"Headphones in, start walking",lt:"Ausinės į ausis, pradėk eiti"},
+    unlocksAt:null,
+  },
+  {
+    id:4, label:{en:"Reading Tape",lt:"Skaitymo Kasetė"}, color:"#e07b54", stripeColor:"#c46040",
+    description:{en:"For getting lost between pages",lt:"Pasiskaityti tarp puslapių"},
+    unlocksAt:null,
+  },
+  {
+    id:5, label:{en:"Rainy Day Tape",lt:"Lietingo Ryto Kasetė"}, color:"#5dade2", stripeColor:"#3498db",
+    description:{en:"For grey skies and warm coffee",lt:"Pilkiems dangums ir šiltai kavai"},
+    unlocksAt:null,
+  },
+  {
+    id:6, label:{en:"Secret Tape",lt:"Slaptoji Kasetė"}, color:"#c0392b", stripeColor:"#962d22",
+    description:{en:"Saved for the right moment...",lt:"Saugoma tinkamam momentui..."},
+    unlocksAt: null,
+    lockedMessage:{
+      en:"Open this cassette on the morning of December 25th at 10:00 AM. Until then — be patient. 🎄",
+      lt:"Atidaryti šią kasetę gruodžio 25 d. rytą 10:00 val. Iki tol — kantriai lauk. 🎄",
+    },
+  },
+];
+
+// ── SONG PICKER: pick 4 random songs from pool ──
+function pickSongs(cassetteId, excludeTitles = []) {
+  const pool = SONG_POOLS[cassetteId] || [];
+  // prefer songs not recently shown
+  let available = pool.filter(s => !excludeTitles.includes(s.title));
+  if (available.length < 4) available = pool; // fallback to full pool if pool is small
+  const shuffled = [...available].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, 4).map(s => ({ ...s, youtubeSearch: `${s.title} ${s.artist}` }));
+}
+
+// ── CASSETTE BODY ──
+function CassetteBody({cassette,isPlaying,onClick,isLocked,lang}){
+  const [wobble,setWobble]=useState(false);
+  return (
+    <div onClick={()=>{if(!isLocked){setWobble(true);setTimeout(()=>setWobble(false),600);}onClick();}}
+      title={cassette.description[lang]}
+      style={{position:"relative",width:"220px",height:"144px",backgroundColor:isLocked?"#2e2e2e":cassette.color,borderRadius:"10px",cursor:isLocked?"not-allowed":"pointer",
+        boxShadow:isPlaying?`0 0 32px ${cassette.color}aa,0 10px 28px rgba(0,0,0,0.7)`:"0 6px 22px rgba(0,0,0,0.55)",
+        transition:"all 0.3s ease",
+        transform:wobble?"rotate(-2deg) scale(1.06)":isPlaying?"scale(1.08)":"scale(1)",
+        filter:isLocked?"grayscale(90%) brightness(0.55)":"none",userSelect:"none",overflow:"hidden"}}
+    >
+      {[0,1].map(i=><div key={i} style={{position:"absolute",top:i===0?"9px":"auto",bottom:i===1?"9px":"auto",left:0,right:0,height:"6px",backgroundColor:isLocked?"#444":cassette.stripeColor}}/>)}
+      <div style={{position:"absolute",top:"23px",left:"50%",transform:"translateX(-50%)",width:"130px",height:"56px",backgroundColor:"rgba(0,0,0,0.38)",borderRadius:"5px",border:"2px solid rgba(255,255,255,0.12)",display:"flex",alignItems:"center",justifyContent:"space-around",padding:"0 12px"}}>
+        {[0,1].map(i=>(
+          <div key={i} style={{width:"30px",height:"30px",borderRadius:"50%",border:"3px solid rgba(255,255,255,0.55)",display:"flex",alignItems:"center",justifyContent:"center",animation:isPlaying?`spin ${i===0?"2s":"2.5s"} linear infinite`:"none"}}>
+            <div style={{width:"7px",height:"7px",borderRadius:"50%",backgroundColor:"rgba(255,255,255,0.75)"}}/>
+          </div>
+        ))}
+      </div>
+      <div style={{position:"absolute",bottom:"18px",left:"10px",right:"10px",backgroundColor:"rgba(255,255,255,0.93)",borderRadius:"4px",padding:"3px 6px",textAlign:"center"}}>
+        <div style={{fontSize:"10px",fontWeight:"bold",color:"#1a1a1a",letterSpacing:"0.5px",textTransform:"uppercase"}}>
+          {isLocked?(lang==="en"?"🔒 LOCKED":"🔒 UŽRAKINTA"):cassette.label[lang]}
+        </div>
+        <div style={{fontSize:"8px",color:"#555",marginTop:"1px"}}>
+          {cassette.description[lang]}
+        </div>
+      </div>
+      {isPlaying&&<div style={{position:"absolute",top:"7px",right:"10px",width:"8px",height:"8px",borderRadius:"50%",backgroundColor:"#ff3333",animation:"blink 1s ease-in-out infinite"}}/>}
+    </div>
+  );
+}
+
+// ── SONG CARD ──
+function SongCard({song,cassette,isActive,onClick,lang}){
+  const [expanded,setExpanded]=useState(false);
+  const t=T[lang];
+  const note = song.note ? (song.note[lang] || song.note.en) : "";
+
+  return (
+    <div style={{backgroundColor:isActive?`${cassette.color}1e`:"rgba(255,255,255,0.04)",border:`1px solid ${isActive?cassette.color+"66":"rgba(255,255,255,0.1)"}`,borderRadius:"12px",padding:"16px 18px",marginBottom:"11px",transition:"all 0.25s ease",animation:"fadeIn 0.4s ease"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <div onClick={onClick} style={{cursor:"pointer",flex:1}}>
+          <div style={{fontSize:"16px",fontWeight:"600",color:isActive?cassette.color:"#e8e8e8",fontFamily:"'Courier New',monospace"}}>{isActive?"▶ ":"○ "}{song.title}</div>
+          <div style={{fontSize:"13px",color:"#777",marginTop:"3px"}}>{song.artist}</div>
+        </div>
+        <div style={{display:"flex",gap:"8px",marginLeft:"12px"}}>
+          <button onClick={()=>setExpanded(v=>!v)} style={{background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.13)",borderRadius:"7px",color:"#bbb",cursor:"pointer",fontSize:"15px",padding:"5px 10px"}}>💌</button>
+          <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(song.youtubeSearch)}`} target="_blank" rel="noopener noreferrer" style={{background:"rgba(255,60,60,0.18)",border:"1px solid rgba(255,80,80,0.28)",borderRadius:"7px",color:"#ff8080",fontSize:"15px",padding:"5px 10px",textDecoration:"none",display:"flex",alignItems:"center"}}>▶</a>
+        </div>
+      </div>
+      {expanded&&(
+        <div style={{marginTop:"12px",padding:"13px 15px",backgroundColor:"rgba(255,255,255,0.05)",borderRadius:"9px",borderLeft:`3px solid ${cassette.color}`,fontFamily:"Georgia,serif",fontSize:"13.5px",lineHeight:"1.7",color:"#ccc",fontStyle:"italic",animation:"fadeIn 0.3s ease"}}>
+          <div style={{marginBottom:"6px",color:"#888",fontSize:"11px",fontStyle:"normal",fontFamily:"monospace"}}>{t.personalNote}</div>
+          {note}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── LANG TOGGLE ──
+function LangToggle({lang,setLang}){
+  return (
+    <div style={{display:"flex",gap:"8px",justifyContent:"center",marginBottom:"22px"}}>
+      {["en","lt"].map(l=>(
+        <button key={l} onClick={()=>setLang(l)} style={{background:lang===l?"#fff":"rgba(255,255,255,0.07)",color:lang===l?"#000":"#888",border:`1px solid ${lang===l?"#fff":"rgba(255,255,255,0.15)"}`,borderRadius:"8px",padding:"7px 20px",fontSize:"14px",cursor:"pointer",fontFamily:"'Courier New',monospace",fontWeight:lang===l?"bold":"normal",letterSpacing:"1px",transition:"all 0.2s ease"}}>
+          {l==="en"?"🇬🇧 EN":"🇱🇹 LT"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── MAIN APP ──
+function App(){
+  const initLang = (new URLSearchParams(window.location.search)).get('lang') === 'lt' ? 'lt' : 'en';
+  const [lang,setLang]=useState(initLang);
+  const [phase,setPhase]=useState("mood");
+  const [selectedMood,setSelectedMood]=useState(null);
+  const [activeCassette,setActiveCassette]=useState(null);
+  const [activeSong,setActiveSong]=useState(null);
+  const [songs,setSongs]=useState([]);
+  const [lockedMsg,setLockedMsg]=useState(null);
+  const lastShownRef = useRef({});
+  const [now]=useState(new Date());
+  const t=T[lang];
+
+  const isLocked=(c)=>c.unlocksAt&&now<new Date(c.unlocksAt);
+
+  const loadSongs=(cassette)=>{
+    const prev = lastShownRef.current[cassette.id] || [];
+    const picked = pickSongs(cassette.id, prev);
+    lastShownRef.current[cassette.id] = picked.map(s=>s.title);
+    setSongs(picked);
+    setActiveSong(picked[0]||null);
+  };
+
+  const handleClick=(c)=>{
+    if(isLocked(c)){setLockedMsg(c.lockedMessage[lang]);return;}
+    setLockedMsg(null);
+    if(activeCassette?.id===c.id){setActiveCassette(null);setSongs([]);setActiveSong(null);return;}
+    setActiveCassette(c);
+    loadSongs(c);
+  };
+
+  if(phase==="mood") return (
+    <div style={{minHeight:"100vh",backgroundColor:"#0c0c0c",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 20px",fontFamily:"'Courier New',monospace"}}>
+      <LangToggle lang={lang} setLang={setLang}/>
+      <div style={{fontSize:"54px",marginBottom:"20px",animation:"float 4s ease-in-out infinite"}}>📼</div>
+      <h1 style={{color:"#f0f0f0",fontSize:"clamp(22px,5vw,32px)",fontWeight:"bold",textAlign:"center",letterSpacing:"3px",marginBottom:"12px"}}>{t.appTitle}</h1>
+      <p style={{color:"#555",fontSize:"15px",textAlign:"center",marginBottom:"40px",maxWidth:"320px",lineHeight:"1.8",whiteSpace:"pre-line"}}>{t.moodIntro}</p>
+      <h2 style={{color:"#999",fontSize:"15px",marginBottom:"24px",letterSpacing:"3px",textTransform:"uppercase"}}>{t.moodQuestion}</h2>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",gap:"12px",maxWidth:"420px",width:"100%",marginBottom:"32px"}}>
+        {t.moods.map(m=>(
+          <button key={m.value} onClick={()=>setSelectedMood(m.value)} style={{backgroundColor:selectedMood===m.value?"#f0f0f0":"rgba(255,255,255,0.05)",color:selectedMood===m.value?"#0c0c0c":"#bbb",border:`1px solid ${selectedMood===m.value?"#f0f0f0":"rgba(255,255,255,0.12)"}`,borderRadius:"12px",padding:"14px 10px",fontSize:"15px",cursor:"pointer",transition:"all 0.2s ease",fontFamily:"'Courier New',monospace"}}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <button onClick={()=>setPhase("main")} disabled={!selectedMood} style={{backgroundColor:selectedMood?"#f0f0f0":"#222",color:selectedMood?"#0c0c0c":"#555",border:"none",borderRadius:"12px",padding:"15px 44px",fontSize:"15px",fontWeight:"bold",cursor:selectedMood?"pointer":"not-allowed",letterSpacing:"2px",fontFamily:"'Courier New',monospace",transition:"all 0.3s ease"}}>
+        {t.openCassettes}
+      </button>
+    </div>
+  );
+
+  return (
+    <div style={{minHeight:"100vh",backgroundColor:"#0c0c0c",color:"#eee",fontFamily:"'Courier New',monospace",padding:"30px 22px 80px",maxWidth:"760px",margin:"0 auto"}}>
+      <div style={{textAlign:"center",marginBottom:"30px",animation:"fadeIn 0.5s ease"}}>
+        <LangToggle lang={lang} setLang={setLang}/>
+        <div style={{fontSize:"38px",marginBottom:"10px"}}>📼</div>
+        <h1 style={{fontSize:"clamp(18px,4vw,26px)",letterSpacing:"3px",color:"#f0f0f0",marginBottom:"8px"}}>{t.appTitle}</h1>
+        <p style={{color:"#454545",fontSize:"13px",marginBottom:"12px"}}>{t.appSubtitle}</p>
+        <button onClick={()=>{setPhase("mood");setActiveCassette(null);setLockedMsg(null);setSongs([]);}} style={{background:"none",border:"1px solid #2a2a2a",color:"#555",borderRadius:"7px",padding:"5px 14px",fontSize:"13px",cursor:"pointer",fontFamily:"'Courier New',monospace"}}>
+          {t.changeMood}
+        </button>
+      </div>
+
+      {lockedMsg&&<div style={{backgroundColor:"rgba(192,57,43,0.12)",border:"1px solid rgba(192,57,43,0.35)",borderRadius:"11px",padding:"14px 18px",marginBottom:"22px",fontSize:"14px",color:"#e08080",lineHeight:"1.65",animation:"fadeIn 0.3s ease"}}>{t.lockedPrefix} {lockedMsg}</div>}
+
+      <div style={{display:"flex",flexWrap:"wrap",gap:"20px",justifyContent:"center",marginBottom:"32px"}}>
+        {CASSETTES.map(c=>(
+          <div key={c.id} style={{animation:"fadeIn 0.5s ease"}}>
+            <CassetteBody cassette={c} isPlaying={activeCassette?.id===c.id} onClick={()=>handleClick(c)} isLocked={isLocked(c)} lang={lang}/>
+          </div>
+        ))}
+      </div>
+
+      {activeCassette&&(
+        <div style={{animation:"fadeIn 0.4s ease",backgroundColor:"rgba(255,255,255,0.025)",border:`1px solid ${activeCassette.color}2e`,borderRadius:"16px",padding:"22px"}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"18px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:"12px"}}>
+              <div style={{width:"11px",height:"11px",borderRadius:"50%",backgroundColor:activeCassette.color,animation:"blink 1.5s ease-in-out infinite",flexShrink:0}}/>
+              <h2 style={{margin:0,fontSize:"17px",color:activeCassette.color,letterSpacing:"2px",textTransform:"uppercase"}}>{activeCassette.label[lang]}</h2>
+            </div>
+            <button onClick={()=>loadSongs(activeCassette)} style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${activeCassette.color}44`,borderRadius:"8px",color:activeCassette.color,cursor:"pointer",fontSize:"13px",padding:"6px 14px",fontFamily:"'Courier New',monospace"}}>
+              {t.refreshSongs}
+            </button>
+          </div>
+          {songs.map((song,i)=>(
+            <SongCard key={song.title+i} song={song} cassette={activeCassette} isActive={activeSong?.title===song.title} onClick={()=>setActiveSong(song)} lang={lang}/>
+          ))}
+          <p style={{color:"#333",fontSize:"12px",textAlign:"center",marginTop:"16px"}}>{t.clickHint}</p>
+        </div>
+      )}
+      {!activeCassette&&<p style={{textAlign:"center",color:"#333",fontSize:"13px",marginTop:"12px"}}>{t.clickCassette}</p>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
